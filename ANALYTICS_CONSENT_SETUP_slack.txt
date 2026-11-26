@@ -1,0 +1,61 @@
+*MARR Laser & Skin Clinic — Analytics & Consent Setup*
+Status note, 29 June 2026
+
+
+*1. What we've done*
+
+• Security headers — Restored the site's security headers (Content-Security-Policy, X-Frame-Options, Permissions-Policy, etc.) via a Cloudflare _headers file. LIVE on production.
+
+• Google Tag Manager — Installed GTM container GTM-KK8V9JJK site-wide, controlled by an environment variable. Code merged; activates when the env var is set.
+
+• Cookie consent + Consent Mode v2 — Built a Cookiebot consent banner (free tier) with Google Consent Mode v2, so tags only fire after consent. In review (PR #7); activates when switched on.
+
+• Repo cleanup — Removed the obsolete vercel.json (site moved to Cloudflare) and corrected the deployment docs. Merged.
+
+
+*2. Why we've done it*
+
+• GTM — Marr asked for Tag Manager to run a marketing campaign. GTM lets their team add and manage tracking tags (GA, Google Ads, etc.) without needing access to the website code.
+
+• Security headers — When the site was migrated from Vercel to Cloudflare, the old security config stopped applying and three protective headers were silently lost. We restored them (a genuine security improvement) — and they're also what lets us control which third-party scripts are allowed to load.
+
+• Cookie consent — A legal requirement, not optional. Under UK law (UK GDPR + PECR), a site must get consent before setting analytics or marketing cookies. Default GTM behaviour fires tags immediately, which would be non-compliant. Our setup blocks all non-essential tags until the visitor consents. It also satisfies Google's Consent Mode v2, which Google now mandates for Google Ads campaigns targeting the UK — keeping the campaign both legal and functional.
+
+
+*3. What's left to do*
+
+a) Switch it on (needs Cloudflare access — pending for AJ; Ashley already has it):
+   1. Merge PR #7
+   2. Add two Production environment variables in Cloudflare Pages:
+      - PUBLIC_GTM_ID = GTM-KK8V9JJK
+      - PUBLIC_COOKIEBOT_ID = adc32d44-d625-483b-baf9-cdc2dde1346b
+   3. Redeploy
+   4. Verify on the live site (banner shows; tags blocked until consent)
+
+b) Give Marr access to GTM ("send admin to Marr"):
+   • Access to the GTM container only — not the website code or repo. They manage their campaign tags; the site/security config stays protected.
+   • How: in GTM, go to Admin > User Management > invite their Google account.
+   • Recommended level: container "Publish" permission — lets their team create and publish tags on their own.
+
+
+*4. Restrictions & limitations*
+
+The main one: the security policy only permits specific tag providers.
+The Content-Security-Policy is deliberately strict (that's what protects the site). It currently allows tags from:
+   • Google — Google Analytics (GA4), Google Tag Manager, Google Ads / conversion tracking
+   • Meta — Facebook / Instagram Pixel
+These work freely — Marr's team can add them with no involvement from us.
+
+Any tag from a different provider will be silently blocked until we add that provider to the security policy. Examples that would NOT work out of the box:
+   • LinkedIn Insight Tag
+   • TikTok Pixel
+   • Microsoft / Bing UET
+   • Pinterest, Snapchat, X/Twitter pixels
+   • Hotjar, Clarity, or other session-recording/heatmap tools
+
+Because Marr can't edit the website code, any new provider beyond Google/Meta must be requested through us first — a ~5-minute change on our side, but it has to be done in the repo. Worth telling them up front so a blocked tag isn't mistaken for a fault.
+
+Other limitations:
+   • Consent gating (by design): analytics only counts visitors who accept cookies. Consent Mode v2 fills some of the gap with privacy-safe "modelled" data, but figures will be lower than a no-consent setup — the unavoidable legal trade-off.
+   • Free Cookiebot tier: the banner shows a small "Powered by Cookiebot" line and can't be restyled; covers 1 domain and up to 50 pages (fine for this site). Upgrading (~£7/mo) removes the branding if ever wanted.
+   • GTM scope: Marr controls tags, but not the site's code, design, or security settings.
